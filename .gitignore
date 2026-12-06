@@ -1,0 +1,6 @@
+secrets.yaml
+.esphome/build/
+.esphome/.esphome/
+.pioenvs/
+.piolibdeps/
+.DS_Store
