@@ -1,6 +1,6 @@
+# ESPHome secrets and build output
 secrets.yaml
-.esphome/build/
-.esphome/.esphome/
+.esphome/
 .pioenvs/
 .piolibdeps/
 .DS_Store

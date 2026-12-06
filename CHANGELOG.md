@@ -1,5 +1,23 @@
 # Changelog
 
+All notable changes to the Freezer Monitor. The version matches `project: version` in the YAML.
+
+## v1.1.0 — 2026-12-06
+
+### Removed
+- Leftover "Pumphouse" and test-circle display pages; the startup test card is off.
+- Unused globals and fonts.
+
+### Changed (shared layout for all jcamm3 ESPHome projects)
+- `freezer.yaml` moved from `.esphome/` to the repository root.
+- Fonts come from Google Fonts at compile time (Arimo replaces Arial), so no font files are needed.
+- Diagnostics are one identical **📊 System** block: Status, Restart, Uptime, Uptime (formatted), WiFi Signal, Internal Temperature, IP Address, Connected SSID, ESPHome Version.
+- File header, section names and web UI groups follow the shared layout; `secrets.example.yaml` lists the secrets.
+
+### Home Assistant entity changes
+- **Restart** is now a button. The old restart switch shows as unavailable and can be deleted.
+- **WiFi Signal** is new. **Status** replaces "ESP Status".
+
 ## v1.0.0 — 2026-12-06
 First published version.
 

@@ -1,56 +1,74 @@
-# === Substitutions ===
-# Global placeholders for device configuration, making it easier to reuse values across the code.
-substitutions:
-  name: "freezer-monitor"
-  type: ESP
+#**************************************************************
+#  Project:           Freezer Monitor
+#  Device/Board:      ESP32 relay board (esp32dev)
+#  Version:           1.1.0
+#  Author:            John Camm
+#  Last Updated:      2026-12-06
+#**************************************************************
+#  DESCRIPTION
+#    Keeps a freezer in an unheated space working through cold
+#    weather. The freezer is always on; a heater warms the space
+#    around it whenever the ambient temperature drops to the
+#    setpoint. A failsafe forces the heater off if the ambient probe
+#    stops reporting, at a hard 60 °F cutoff, or when the controller
+#    is switched off. OLED status display and web UI.
+#**************************************************************
+#  HARDWARE
+#    - [DS18B20 x3] 1-Wire on GPIO2: ambient (controls the heater),
+#      freezer, compressor. 9-bit resolution, read every 15 s.
+#    - [SSD1306 OLED] 128x64, I²C (GPIO15/14), address 0x3C.
+#    - [Relays] freezer power (always on), heater (inverted),
+#      two spare relays (internal).
+#**************************************************************
+#  GPIO PIN ASSIGNMENTS
+#  ---------------------------------------------------------------------------
+#    GPIO    |   Function / Peripheral
+#  ----------|---------------------------------------------------------------
+#    GPIO2   |   1-Wire bus (DS18B20 x3)
+#    GPIO5   |   Relay 4 (spare, internal)
+#    GPIO14  |   I²C SCL (OLED)
+#    GPIO15  |   I²C SDA (OLED)
+#    GPIO18  |   Relay 3 (spare, internal)
+#    GPIO19  |   Heater relay (inverted)
+#    GPIO21  |   Freezer power relay
+#    GPIO25  |   Status LED (inverted)
+#  ---------------------------------------------------------------------------
+#**************************************************************
+#  USAGE NOTES
+#    - Heater turns ON at or below "Heater Setpoint Temp" (35–45 °F)
+#      and OFF above setpoint + 5 °F.
+#    - "Ambient Sensor Fault" turns on when the ambient probe has had
+#      no valid reading for 90 s; the heater stays off until it recovers.
+#    - "Power Switch" off disables the controller (heater off, OLED off).
+#    - Secrets and the OTA migration are described in README.md.
+#**************************************************************
+#  CHANGELOG: see CHANGELOG.md
+#**************************************************************
 
 # === ESPHome Core Configuration ===
 esphome:
   name: freezer-monitor
   friendly_name: "freezer-monitor"
-  comment: Freezer temperature monitor.  Freezer always on, heaters on below 40 deg.
+  comment: "Freezer Monitor (esp32dev)"
+  project:
+    name: "jcamm3.freezer-monitor"
+    version: "1.1.0"
 
 # === Hardware Details ===
-# Configuring the ESP32 board and its framework.
 esp32:
   board: esp32dev
   framework:
     type: arduino
 
-# === Global Variables ===
-# Define global variables to store and manage device states.
-globals:
-  - id: freezer_state # Tracks whether the freezer is active.
-    type: int
-    initial_value: '1'
-  - id: heater_state # Tracks whether the heater is active.
-    type: int
-    initial_value: '0'
-  - id: upper_threshold_value # Temperature hysteresis range to avoid frequent toggling.
-    type: float
-    initial_value: '45.0'
-  - id: lower_threshold_value # Temperature hysteresis range to avoid frequent toggling.
-    type: float
-    initial_value: '35.0'
-  - id: power_state # Tracks whether power is active.
-    type: bool
-    initial_value: 'true'
-  - id: ambient_last_ok_ms # millis() of the last valid ambient reading (0 = none yet).
-    type: uint32_t
-    initial_value: '0'
-
-# === Logging Configuration ===
-# Enable logging to monitor the device's behavior.
+# === Logging ===
 logger:
-  level: WARN
+  level: INFO
 
-# === Remote Control and Updates ===
+# === Home Assistant API and OTA ===
 api:
   encryption:
     key: !secret api_encryption_key
 
-# === Wi-Fi Configuration ===
-# Setting up Wi-Fi connection details and a fallback hotspot.
 ota:
   - platform: esphome
     # OTA encryption reuses the api key (ESPHome 2026.9+). Two-step migration:
@@ -60,20 +78,18 @@ ota:
     encryption:
       allow_plaintext_upload: true
 
+# === Wi-Fi and Fallback Hotspot ===
 wifi:
   ssid: !secret wifi_ssid2
   password: !secret wifi_password2
   ap:
-    ssid: "${name} Fallback Hotspot"
+    ssid: "freezer-monitor Fallback Hotspot"
     password: !secret wifi_ap_password
   reboot_timeout: 5min
 
-# === Captive Portal ===
-# For fallback access when not connected to Wi-Fi.
 captive_portal:
 
 # === Web Server ===
-# Local web interface for monitoring and control.
 web_server:
   version: 3
   auth:
@@ -81,81 +97,45 @@ web_server:
     username: !secret web_user
     password: !secret web_pass
   sorting_groups:
-    - id: relay_settings
-      name: "Relays"
+    - id: state_settings
+      name: "🧊 Status"
       sorting_weight: -30
     - id: temperature_settings
-      name: "Temperature"
+      name: "🌡️ Temperatures"
       sorting_weight: -25
-    - id: set_point_settings
-      name: "Setpoints"
+    - id: relay_settings
+      name: "⚡ Relays"
       sorting_weight: -20
-    - id: humidity_settings
-      name: "Humidity"
-      sorting_weight: -15
-    - id: state_settings
-      name: "State"
-      sorting_weight: -10
+    - id: set_point_settings
+      name: "⚙️ Settings"
+      sorting_weight: 40
+    - id: system_status
+      name: "📊 System"
+      sorting_weight: 50
 
-# === Time Configuration ===
-# Synchronize time using SNTP.
+# === Time ===
 time:
   - platform: sntp
     id: sntp_time
     timezone: America/New_York
     servers:
-     - 0.pool.ntp.org
-     - 1.pool.ntp.org
-     - 2.pool.ntp.org
+      - 0.pool.ntp.org
+      - 1.pool.ntp.org
+      - 2.pool.ntp.org
 
-# === Text Sensors ===
-# Providing network-related information.
-text_sensor:
-  - platform: template
-    name: " Currently Running"
-    id: currently_running
-    icon: "mdi:earth"
-    lambda: |-
-      if (!id(power_switch).state) return {"Off"};
-      return id(heater).state ? std::string("Heat") : std::string("None");
-    update_interval: 5s
-    web_server:
-      sorting_group_id: state_settings
-  - platform: template
-    name: "Uptime (formatted)"
-    icon: "mdi:timer-outline"
-    entity_category: "diagnostic"
-    lambda: |-
-      uint32_t dur = id(uptime_s).state;
-      uint32_t dys = 0;
-      uint32_t hrs = 0;
-      uint32_t mnts = 0;
-      if (dur >= 86400) {
-        dys = dur / 86400;
-        dur %= 86400;
-      }
-      if (dur >= 3600) {
-        hrs = dur / 3600;
-        dur %= 3600;
-      }
-      if (dur >= 60) {
-        mnts = dur / 60;
-        dur %= 60;
-      }
-      char buffer[32];  // Increased size to handle larger strings safely
-      snprintf(buffer, sizeof(buffer), "%ud %02uh %02um %02us", dys, hrs, mnts, dur);
-      return {buffer};
-    update_interval: 1s
-  - platform: wifi_info
-    ip_address:
-      name: "IP Address"
-      icon: "mdi:ip"
-    ssid:
-      name: "Connected SSID"
-      icon: "mdi:wifi"
+# === Global Variables ===
+globals:
+  - id: heater_state            # 1 while the heater relay is on (OLED page)
+    type: int
+    initial_value: '0'
+  - id: power_state             # mirrors "Power Switch"
+    type: bool
+    initial_value: 'true'
+  - id: ambient_last_ok_ms      # millis() of the last valid ambient reading (0 = none yet)
+    type: uint32_t
+    initial_value: '0'
 
-# === Number Component ===
-# Adjustable temperature setpoint for controlling heaters.
+# === Numbers ===
 number:
   - platform: template
     name: "Heater Setpoint Temp"
@@ -171,24 +151,20 @@ number:
     web_server:
       sorting_group_id: set_point_settings
 
-# === One-Wire Bus ===
-# Setting up one-wire protocol for Dallas sensors.
+# === Buses ===
 one_wire:
   - platform: gpio
-    pin: 02
+    pin: GPIO2
     id: dallas_1
 
-# === i2c Sensors ===
-# Configure temperature sensors for monitoring room, fins, and exterior temperatures.  
 i2c:
-  sda: 15
-  scl: 14
+  sda: GPIO15
+  scl: GPIO14
   scan: true
   id: bus_a
   frequency: 400kHz
 
-# === Light ====
-# Configure onboard LED as a status indicator.
+# === Status LED ===
 light:
   - platform: status_led
     name: "Status LED"
@@ -196,39 +172,24 @@ light:
     id: onboard_led
     restore_mode: ALWAYS_ON
     pin:
-      number: 25
+      number: GPIO25
       mode: output
       inverted: true
 
 # === Binary Sensors ===
-# Status monitoring and heater state.
 binary_sensor:
-  - platform: status
-    name: "${type} Status"
-    icon: "mdi:state-machine"
-
   - platform: template
     name: "Heater Status"
-    icon: "mdi:earth"
     id: heater_state_value
-    lambda: |-
-      if (id(heater).state)  {
-        return true;
-      } else {
-        return false;
-      }
+    icon: "mdi:radiator"
+    lambda: return id(heater).state;
     web_server:
       sorting_group_id: state_settings
   - platform: template
     name: "Freezer Power Status"
-    icon: "mdi:earth"
     id: freezer_state_value
-    lambda: |-
-      if (id(freezer).state) {
-        return true;
-      } else {
-        return false;
-      }
+    icon: "mdi:fridge"
+    lambda: return id(freezer).state;
     web_server:
       sorting_group_id: state_settings
   - platform: template
@@ -244,56 +205,22 @@ binary_sensor:
   - platform: template
     name: "Power State"
     id: power_state_value
-    icon: "mdi:earth"
-    internal: false
-    lambda: |-
-      if (id(power_state)) {
-        return true;      
-      } else {
-        return false;
-      }
+    icon: "mdi:power"
+    lambda: return id(power_state);
     web_server:
       sorting_group_id: state_settings
 
-#=====CONFIG FOR OLED====#
-# Control display output for sensor and state information.
+# === OLED Display ===
 font:
-  - file: 'fonts/arial.ttf'
-    id: arial_medium
-    size: 14
-  - file: "fonts/OpenSans-Regular.ttf"
-    id: opensans_medium
-    size: 12
-  - file: "fonts/OpenSans-Regular.ttf"
-    id: opensans_small
-    size: 10
-  - file: "gfonts://Roboto" # gfonts://family[@weight]
-    id: roboto
-    size: 20
   - file: "gfonts://Roboto"
     id: roboto_medium
     size: 15
-  - file: "gfonts://Roboto"
-    id: roboto_small
-    size: 12
-  - file: "gfonts://Roboto"
-    id: roboto_smallest
-    size: 10
-  - file: 'fonts/BebasNeue-Regular.ttf'
+  - file: "gfonts://Arimo"
+    id: arimo_medium
+    size: 14
+  - file: "gfonts://Bebas Neue"
     id: bebasneue_large
     size: 48
-  - file: 'fonts/BebasNeue-Regular.ttf'
-    id: bebasneue_medium
-    size: 32
-  - file: 'fonts/Silkscreen-Regular.ttf'
-    id: silkscreen_medium
-    size: 10
-  - file: 'fonts/Silkscreen-Regular.ttf'
-    id: silkscreen_small
-    size: 8
-  - file: 'fonts/arial.ttf'
-    id: arial_large
-    size: 16
 
 display:
   - platform: ssd1306_i2c
@@ -301,107 +228,60 @@ display:
     address: 0x3C
     i2c_id: bus_a
     id: oled_display
-    auto_clear_enabled: True
-    show_test_card: true
+    auto_clear_enabled: true
+    show_test_card: false
     update_interval: 5s
     pages:
-      - id: page1 
+      - id: page1
         lambda: |-
-          // it.printf(X, Y,.. (X (Row) and Y (Column)) 
-          // Print "Freezer" in top center.
+          // Title, clock, ambient (top right) and setpoint (bottom right)
           it.printf(it.get_width() / 2, 8, id(roboto_medium), TextAlign::TOP_CENTER, "Freezer");
-          // Print time in HH:MM format
           it.strftime(0, 60, id(bebasneue_large), TextAlign::BASELINE_LEFT, "%H:%M", id(sntp_time).now());
-          // Print ROOM temperature
           if (id(ambient_temp).has_state()) {
-          it.printf(127, 23, id(arial_medium), TextAlign::TOP_RIGHT, "%.1f°", id(ambient_temp).state);
+            it.printf(127, 23, id(arimo_medium), TextAlign::TOP_RIGHT, "%.1f°", id(ambient_temp).state);
           }
-          // Print Freezer temperature
           if (id(setpoint_temp).has_state()) {
-          it.printf(127, 60, id(arial_medium), TextAlign::BASELINE_RIGHT, "%.1f°", id(setpoint_temp).state);
+            it.printf(127, 60, id(arimo_medium), TextAlign::BASELINE_RIGHT, "%.1f°", id(setpoint_temp).state);
           }
       - id: page2
         lambda: |-
-          // Print "Currently Running" in the top center
           it.printf(it.get_width() / 2, 8, id(roboto_medium), TextAlign::TOP_CENTER, "Currently Running");
-          // Determine the text to display
-          std::string status_text;
-          if (id(heater_state) == 1 && id(power_switch).state == 1) {
-          status_text = "HEAT";
-          } else if (id(heater_state) == 0 && id(power_switch).state == 1) {
-          status_text = "NONE";
-          } else if (id(power_switch).state == 0) {
-          status_text = "OFF";
-          } else {
-          status_text = "OFF";
-          }
-          // Print the status text centered at the bottom
-          it.printf(it.get_width() / 2, it.get_height() - 4, id(bebasneue_large), TextAlign::BASELINE_CENTER, "%s", status_text.c_str());
-      - id: page3 
+          const char *status_text = !id(power_switch).state ? "OFF" : (id(heater).state ? "HEAT" : "NONE");
+          it.printf(it.get_width() / 2, it.get_height() - 4, id(bebasneue_large), TextAlign::BASELINE_CENTER, "%s", status_text);
+      - id: page3
         lambda: |-
-          // Print "Target Temp" in top center.
           it.printf(it.get_width() / 2, 8, id(roboto_medium), TextAlign::TOP_CENTER, "Target Temp");
-          // Print Target temperature
           if (id(setpoint_temp).has_state()) {
-          it.printf(it.get_width() / 2, it.get_height() - 4, id(bebasneue_large), TextAlign::BASELINE_CENTER, "%.1f°", id(setpoint_temp).state);
+            it.printf(it.get_width() / 2, it.get_height() - 4, id(bebasneue_large), TextAlign::BASELINE_CENTER, "%.1f°", id(setpoint_temp).state);
           }
       - id: page4
         lambda: |-
-          // Print "Ambient Temp" in top center.
           it.printf(it.get_width() / 2, 8, id(roboto_medium), TextAlign::TOP_CENTER, "Ambient Temp");
-          // Print Ambient1 temperature
           if (id(ambient_temp).has_state()) {
-          it.printf(it.get_width() / 2, it.get_height() - 4, id(bebasneue_large), TextAlign::BASELINE_CENTER, "%.1f°", id(ambient_temp).state);
+            it.printf(it.get_width() / 2, it.get_height() - 4, id(bebasneue_large), TextAlign::BASELINE_CENTER, "%.1f°", id(ambient_temp).state);
           }
       - id: page5
         lambda: |-
-          // Print "Freezer Temp" in top center.
           it.printf(it.get_width() / 2, 8, id(roboto_medium), TextAlign::TOP_CENTER, "Freezer Temp");
-          // Print Freezer temperature
           if (id(freezer_temp).has_state()) {
-          it.printf(it.get_width() / 2, it.get_height() - 4, id(bebasneue_large), TextAlign::BASELINE_CENTER, "%.1f°", id(freezer_temp).state);
+            it.printf(it.get_width() / 2, it.get_height() - 4, id(bebasneue_large), TextAlign::BASELINE_CENTER, "%.1f°", id(freezer_temp).state);
           }
       - id: page6
         lambda: |-
-          // Print "Compressor Temp" in top center.
           it.printf(it.get_width() / 2, 8, id(roboto_medium), TextAlign::TOP_CENTER, "Compressor Temp");
-          // Print Compressor temperature
           if (id(compressor_temp).has_state()) {
-          it.printf(it.get_width() / 2, it.get_height() - 4, id(bebasneue_large), TextAlign::BASELINE_CENTER, "%.1f°", id(compressor_temp).state);
+            it.printf(it.get_width() / 2, it.get_height() - 4, id(bebasneue_large), TextAlign::BASELINE_CENTER, "%.1f°", id(compressor_temp).state);
           }
-      - id: name
-        lambda: |-
-            it.print(64, 0, id(roboto), TextAlign::TOP_CENTER, "Pumphouse");
-      - id: startup
-        lambda: |-
-            // Draw a circle in the middle of the display
-            it.filled_circle(it.get_width() / 2, it.get_height() / 2, 20);
 
 # === Sensors ===
-# Monitoring uptime, temperatures, and pressure.
 sensor:
-  - platform: uptime
-    name: "Uptime"
-    id: uptime_s
-    update_interval: 5s
-  - platform: internal_temperature
-    name: "Internal Temperature" # ESP32 internal temperature in °F
-    id: "internal_temperature_f"
-    unit_of_measurement: "°F"
-    icon: "mdi:temperature-fahrenheit"
-    accuracy_decimals: 0
-    device_class: "temperature"
-    state_class: "measurement"
-    filters:
-      - lambda: return x * (9.0/5.0) + 32.0; # Convert Celsius to Fahrenheit
-      - filter_out: nan
   - platform: template
     name: "Lower Threshold"
     id: lower_threshold
     unit_of_measurement: "°F"
     icon: "mdi:temperature-fahrenheit"
     accuracy_decimals: 0
-    lambda: "return id(setpoint_temp).state;"
+    lambda: return id(setpoint_temp).state;
     update_interval: 5s
     web_server:
       sorting_group_id: state_settings
@@ -411,7 +291,7 @@ sensor:
     unit_of_measurement: "°F"
     icon: "mdi:temperature-fahrenheit"
     accuracy_decimals: 0
-    lambda: "return id(setpoint_temp).state + 5;"
+    lambda: return id(setpoint_temp).state + 5;
     update_interval: 5s
     web_server:
       sorting_group_id: state_settings
@@ -427,8 +307,9 @@ sensor:
       - lambda: |-
           if (!std::isnan(x)) id(ambient_last_ok_ms) = millis();
     icon: "mdi:thermometer"
-    device_class: "temperature"
-    state_class: "measurement"
+    device_class: temperature
+    state_class: measurement
+    unit_of_measurement: "°F"
     accuracy_decimals: 0
     update_interval: 15s
     resolution: 9
@@ -438,18 +319,17 @@ sensor:
       - debounce: 0.1s
       - lambda: return x * (9.0/5.0) + 32.0;
       - filter_out: nan
-    unit_of_measurement: "°F"
     web_server:
       sorting_group_id: temperature_settings
-
   - platform: dallas_temp
     address: 0x940309949743e728
     one_wire_id: dallas_1
     name: "Freezer Temperature"
     id: freezer_temp
     icon: "mdi:thermometer"
-    device_class: "temperature"
-    state_class: "measurement"
+    device_class: temperature
+    state_class: measurement
+    unit_of_measurement: "°F"
     accuracy_decimals: 0
     update_interval: 15s
     resolution: 9
@@ -459,18 +339,17 @@ sensor:
       - debounce: 0.1s
       - lambda: return x * (9.0/5.0) + 32.0;
       - filter_out: nan
-    unit_of_measurement: "°F"
     web_server:
       sorting_group_id: temperature_settings
-
   - platform: dallas_temp
     address: 0xed031294973fff28
     one_wire_id: dallas_1
     name: "Compressor Temperature"
     id: compressor_temp
     icon: "mdi:thermometer"
-    device_class: "temperature"
-    state_class: "measurement"
+    device_class: temperature
+    state_class: measurement
+    unit_of_measurement: "°F"
     accuracy_decimals: 0
     update_interval: 15s
     resolution: 9
@@ -480,102 +359,91 @@ sensor:
       - debounce: 0.1s
       - lambda: return x * (9.0/5.0) + 32.0;
       - filter_out: nan
-    unit_of_measurement: "°F"
     web_server:
       sorting_group_id: temperature_settings
 
 # === Switches ===
-# Configuring GPIO relays and a restart switch.
 switch:
-  - platform: restart
-    icon: mdi:reload-alert
-    name: "${type} Restart"
   - platform: template
     name: "OLED Display"
     id: oled_display_sw
     icon: "mdi:card-text-outline"
-    optimistic: True
+    optimistic: true
     restore_mode: ALWAYS_ON
     turn_on_action:
       - lambda: id(oled_display).turn_on();
-      - logger.log: "OLED Display Turned On"  # Log display activation
     turn_off_action:
       - lambda: id(oled_display).turn_off();
-      - logger.log: "OLED Display Turned Off"  # Log display activation
+    web_server:
+      sorting_group_id: set_point_settings
   - platform: gpio
     name: "Freezer Power"
     id: freezer
-    icon: "mdi:electric-switch"
+    icon: "mdi:fridge"
     restore_mode: ALWAYS_ON
-    pin: 
-      number: 21
-      inverted: false
-    on_turn_on:
-    - logger.log: "Freezer Power Turned On!"
-    on_turn_off:
-    - logger.log: "Freezer Power Turned Off!"
+    pin:
+      number: GPIO21
     web_server:
       sorting_group_id: relay_settings
   - platform: gpio
     name: "Heater"
     id: heater
-    icon: "mdi:electric-switch"
+    icon: "mdi:radiator"
     restore_mode: ALWAYS_OFF
-    pin: 
-      number: 19
+    pin:
+      number: GPIO19
       inverted: true
     on_turn_on:
-    - logger.log: "Heater Turned On!"
+      - logger.log: "Heater on"
     on_turn_off:
-    - logger.log: "Heater Turned Off!"
+      - logger.log: "Heater off"
     web_server:
       sorting_group_id: relay_settings
   - platform: gpio
     name: "Relay 3"
     id: relay3
-    icon: "mdi:electric-switch"
-    pin: 
-      number: 18
-      inverted: false
-    on_turn_on:
-    - logger.log: "Relay 3 Turned On!"
-    on_turn_off:
-    - logger.log: "Relay 3 Turned Off!"
+    pin:
+      number: GPIO18
     internal: true
-    web_server:
-      sorting_group_id: relay_settings
   - platform: gpio
     name: "Relay 4"
     id: relay4
-    icon: "mdi:electric-switch"
-    pin: 
-      number: 5
-      inverted: false
-    on_turn_on:
-    - logger.log: "Relay 4 Turned On!"
-    on_turn_off:
-    - logger.log: "Relay 4 Turned Off!"
+    pin:
+      number: GPIO5
     internal: true
-    web_server:
-      sorting_group_id: relay_settings
   - platform: template
     name: "  Power Switch"
     id: power_switch
     icon: "mdi:power"
-    optimistic: True
+    optimistic: true
     restore_mode: ALWAYS_ON
     turn_on_action:
-      - logger.log: "Power Turned On!"
+      - logger.log: "Controller on"
       - light.turn_on: onboard_led
       - switch.turn_on: oled_display_sw
     turn_off_action:
-      - logger.log: "Power Turned Off!"
+      - logger.log: "Controller off"
       - light.turn_off: onboard_led
       - switch.turn_off: oled_display_sw
     web_server:
       sorting_group_id: state_settings
 
+# === Text Sensors ===
+text_sensor:
+  - platform: template
+    name: " Currently Running"
+    id: currently_running
+    icon: "mdi:information-outline"
+    lambda: |-
+      if (!id(power_switch).state) return {"Off"};
+      return id(heater).state ? std::string("Heat") : std::string("None");
+    update_interval: 5s
+    web_server:
+      sorting_group_id: state_settings
+
+# === Main Logic ===
 interval:
+  # Rotate the OLED pages (4 + 4 + 2 + 2 + 2 + 2 s, repeated every 20 s)
   - interval: 20s
     then:
       - display.page.show: page1
@@ -596,10 +464,10 @@ interval:
       - display.page.show: page6
       - component.update: oled_display
       - delay: 2s
+  # Heater control with failsafe
   - interval: 15s
     then:
       - lambda: |-
-          // Heater control with failsafe (2026-12-06).
           // The heater is forced OFF when the controller is switched off, when the
           // ambient probe has not given a valid reading for AMBIENT_STALE_MS, or
           // when ambient reaches MAX_AMBIENT_F (a hard cutoff above any setpoint).
@@ -636,3 +504,57 @@ interval:
             id(heater).turn_off();
             id(heater_state) = 0;
           }
+
+# === System (identical in every jcamm3 ESPHome project) ===
+packages:
+  system:
+    binary_sensor:
+      - platform: status
+        name: "Status"
+        web_server:
+          sorting_group_id: system_status
+    button:
+      - platform: restart
+        name: "Restart"
+        web_server:
+          sorting_group_id: system_status
+    sensor:
+      - platform: uptime
+        name: "Uptime"
+        id: uptime_s
+        update_interval: 60s
+        web_server:
+          sorting_group_id: system_status
+      - platform: wifi_signal
+        name: "WiFi Signal"
+        update_interval: 60s
+        web_server:
+          sorting_group_id: system_status
+      - platform: internal_temperature
+        name: "Internal Temperature"
+        unit_of_measurement: "°F"
+        accuracy_decimals: 0
+        filters:
+          - filter_out: nan
+          - lambda: return x * (9.0/5.0) + 32.0;
+        web_server:
+          sorting_group_id: system_status
+    text_sensor:
+      - platform: uptime
+        name: "Uptime (formatted)"
+        web_server:
+          sorting_group_id: system_status
+      - platform: wifi_info
+        ip_address:
+          name: "IP Address"
+          web_server:
+            sorting_group_id: system_status
+        ssid:
+          name: "Connected SSID"
+          web_server:
+            sorting_group_id: system_status
+      - platform: version
+        name: "ESPHome Version"
+        hide_timestamp: true
+        web_server:
+          sorting_group_id: system_status
