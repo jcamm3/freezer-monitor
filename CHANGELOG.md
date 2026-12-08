@@ -2,6 +2,11 @@
 
 All notable changes to the Freezer Monitor. The version matches `project: version` in the YAML.
 
+## v1.2.2 — 2026-12-08
+
+### Changed
+- Secrets use the names the ESPHome dashboard writes: `freezer_monitor__encryption_key` and `freezer_monitor__ota_password`.
+
 ## v1.2.1 — 2026-12-08
 
 ### Changed
