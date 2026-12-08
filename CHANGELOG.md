@@ -2,6 +2,12 @@
 
 All notable changes to the Freezer Monitor. The version matches `project: version` in the YAML.
 
+## v1.2.1 — 2026-12-08
+
+### Changed
+- The API key comes from this device's own secret, `freezer_monitor_api_key`, instead of the shared `api_encryption_key`. OTA updates are encrypted with the same key.
+- The OTA password secret is renamed `freezer_monitor_ota_password` (was `freezer_ota_password`), so every secret starts with the device name.
+
 ## v1.2.0 — 2026-12-08
 
 Rebuilt from v1.0.1, the config running on its Home Assistant. The v1.1.0 published on 2026-12-06 was built from an older file and is superseded.
