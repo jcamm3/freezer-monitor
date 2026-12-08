@@ -1,0 +1,601 @@
+#**************************************************************
+#  Project:           Freezer Monitor
+#  Device/Board:      LilyGO T-Relay (esp32dev)
+#  Version:           1.2.0
+#  Author:            John Camm
+#  Last Updated:      2026-12-08
+#**************************************************************
+#  DESCRIPTION
+#    ESPHome-based monitoring system using DS18B20 sensors to
+#    monitor ambient, freezer, and compressor temperatures.
+#    Controls a heater via relay using a runtime-settable setpoint
+#    and a 5 F hysteresis band (freeze protection). Includes an
+#    SSD1306 OLED with cycling pages, a working display timeout,
+#    web interface with grouped controls, OTA, API, and Wi-Fi.
+#
+#**************************************************************
+#  SENSOR & FEATURE SPECIFICATIONS
+#    • DS18B20 sensors (Ambient, Freezer, Compressor)
+#    • Heater relay control with setpoint & 5 F hysteresis
+#    • SSD1306 128x64 OLED with cycling pages
+#    • Display timeout / power saving (0 min = always on)
+#    • Status LEDs and low-temp alarm
+#    • Web interface + Home Assistant API
+#
+#**************************************************************
+#  GPIO PIN ASSIGNMENTS
+#  -------------------------------------------------------------------
+#    GPIO    |   Function / Peripheral
+#  ----------|--------------------------------------------------------
+#    GPIO 2  |   1-Wire DS18B20 Data
+#    GPIO 5  |   Relay 4
+#    GPIO 14 |   I2C SCL
+#    GPIO 15 |   I2C SDA
+#    GPIO 18 |   Relay 3
+#    GPIO 19 |   Heater Relay
+#    GPIO 21 |   Freezer Relay
+#    GPIO 25 |   Onboard LED
+#  -------------------------------------------------------------------
+#
+#**************************************************************
+#  CHANGELOG: see CHANGELOG.md
+#**************************************************************
+# === ESPHome Core Configuration ===
+esphome:
+  name: freezer-monitor
+  friendly_name: Freezer Monitor
+  comment: Pumphouse Freeze Protection (LilyGO T-Relay esp32dev)
+  project:
+    name: "jcamm3.freezer-monitor"
+    version: "1.2.0"
+
+# === Hardware Details ===
+esp32:
+  board: esp32dev
+  framework:
+    type: arduino
+    advanced:
+      minimum_chip_revision: "3.1"
+
+# === Global Variables ===
+globals:
+  - id: heater_state
+    type: int
+    initial_value: '0'
+  - id: power_state
+    type: bool
+    initial_value: 'true'
+  - id: oled_timeout_minutes
+    type: int
+    restore_value: yes
+    initial_value: '5'
+  - id: oled_minutes_on        # counts minutes the OLED has been on since last wake
+    type: int
+    restore_value: no
+    initial_value: '0'
+  - id: ambient_last_ok_ms     # millis() of the last valid ambient reading (0 = none yet)
+    type: uint32_t
+    restore_value: no
+    initial_value: '0'
+
+# === Logging Configuration ===
+logger:
+  level: WARN
+
+# === Remote Control and Updates ===
+# NOTE: Consider moving this key into secrets.yaml and regenerating it,
+# since this file has been shared around.
+api:
+  encryption:
+    key: !secret api_encryption_key
+
+# === OTA ===
+# NOTE: Same as above — move this password to secrets.yaml and rotate it.
+ota:
+  - platform: esphome
+    # OTA encryption reuses the api key (ESPHome 2026.9+). Two-step migration:
+    #   1st flash: as is (the running firmware still takes a plaintext upload).
+    #   2nd flash: delete the allow_plaintext_upload line and the password line;
+    #   ESPHome prints a reminder once the device has accepted the key.
+    password: !secret freezer_ota_password
+    encryption:
+      allow_plaintext_upload: true
+  - platform: web_server
+
+# === Wi-Fi Configuration ===
+wifi:
+  ssid: !secret wifi_ssid
+  password: !secret wifi_password
+  ap:
+    ssid: "Freezer Fallback Hotspot"
+    password: !secret wifi_ap_password
+  # 0s = never reboot on Wi-Fi loss. For a remote pumphouse this keeps the
+  # heater control loop running even when the network is down.
+  reboot_timeout: 0s
+
+# === Captive Portal ===
+captive_portal:
+
+# === Web Interface ===
+# === Shared fleet web UI (version, offline skin, auth) lives in the package ===
+packages:
+  web_ui: !include common/web_ui.yaml
+  system: !include common/system.yaml
+
+web_server:
+  sorting_groups:
+    - { id: relay_settings,       name: "⚡ Controls",          sorting_weight: -60 }
+    - { id: temperature_settings, name: "🌡️ Temperature",       sorting_weight: -55 }
+    - { id: alerts,               name: "🚨 Alerts",            sorting_weight: -25 }
+    - { id: settings_config,      name: "⚙️ Settings", sorting_weight: -20 }
+    - { id: state_settings,       name: "🧊 Status",     sorting_weight: -10 }
+
+# === Time Configuration ===
+time:
+  - platform: sntp
+    id: sntp_time
+    timezone: America/New_York
+    servers:
+     - 0.pool.ntp.org
+     - 1.pool.ntp.org
+     - 2.pool.ntp.org
+
+# === Text Sensors ===
+text_sensor:
+  - platform: template
+    name: "Currently Running"
+    id: currently_running
+    icon: "mdi:fire"
+    lambda: |-
+      if (!id(power_switch).state) return {"Off"};
+      else if (id(heater).state) return {"Heat"};
+      else return {"None"};
+    update_interval: 5s
+    web_server:
+      sorting_group_id: state_settings
+  - platform: template
+    name: "System Status"
+    id: system_status
+    lambda: |-
+      if (!id(power_switch).state) return {"Off"};
+      else if (id(heater).state) return {"Heating"};
+      else return {"Idle"};
+    update_interval: 10s
+    web_server:
+      sorting_group_id: state_settings
+
+# === Number Component ===
+number:
+  - platform: template
+    name: "Heater Setpoint Temp"
+    id: setpoint_temp
+    unit_of_measurement: "°F"
+    icon: "mdi:temperature-fahrenheit"
+    optimistic: true
+    min_value: 35
+    max_value: 45
+    step: 1
+    initial_value: 45
+    restore_value: true
+    web_server:
+      sorting_group_id: settings_config
+  - platform: template
+    name: "OLED Timeout (min)"
+    id: oled_timeout_slider
+    unit_of_measurement: "min"
+    min_value: 0
+    max_value: 30
+    step: 1
+    restore_value: true
+    initial_value: 5
+    mode: slider
+    set_action:
+      - lambda: |-
+          id(oled_timeout_minutes) = (int)x;
+          id(oled_minutes_on) = 0;   // restart the timeout window on change
+    web_server:
+      sorting_group_id: settings_config
+
+# === One-Wire Bus ===
+one_wire:
+  - platform: gpio
+    pin: 02
+    id: dallas_1
+
+# === i2c Bus ===
+i2c:
+  sda: 15
+  scl: 14
+  scan: true
+  id: bus_a
+  frequency: 400kHz
+
+# === Light ===
+light:
+  - platform: status_led
+    name: "Status LED"
+    icon: "mdi:led-off"
+    id: onboard_led
+    restore_mode: ALWAYS_ON
+    pin:
+      number: 25
+      mode: output
+      inverted: true
+
+# === Binary Sensors ===
+binary_sensor:
+  - platform: template
+    name: "Ambient Sensor Fault"
+    id: ambient_sensor_fault
+    device_class: problem
+    icon: "mdi:thermometer-alert"
+    lambda: |-
+      uint32_t last = id(ambient_last_ok_ms);
+      return (last == 0) || (millis() - last > 90000);
+    web_server:
+      sorting_group_id: alerts
+  - platform: template
+    name: "Heater Status"
+    icon: "mdi:radiator"
+    id: heater_state_value
+    lambda: |-
+      return id(heater).state;
+    web_server:
+      sorting_group_id: state_settings
+  - platform: template
+    name: "Freezer Power Status"
+    icon: "mdi:power-plug"
+    id: freezer_state_value
+    lambda: |-
+      return id(freezer).state;
+    web_server:
+      sorting_group_id: state_settings
+  - platform: template
+    name: "Power State"
+    id: power_state_value
+    icon: "mdi:power"
+    internal: false
+    lambda: |-
+      return id(power_state);
+    web_server:
+      sorting_group_id: state_settings
+  - platform: template
+    name: "Low Temp Alarm"
+    id: low_temp_alarm
+    icon: "mdi:snowflake-alert"
+    # Trips when ambient is at/near freezing (heater not keeping up).
+    # Adjust 33.0 to your preferred safety threshold.
+    lambda: |-
+      if (!id(ambient_temp).has_state()) return false;
+      return id(ambient_temp).state <= 33.0;
+    web_server:
+      sorting_group_id: alerts
+
+#=====CONFIG FOR OLED====#
+font:
+  - file: "gfonts://Arimo"
+    id: arial_medium
+    size: 14
+  - file: "gfonts://Roboto"
+    id: roboto_medium
+    size: 15
+  - file: "gfonts://Bebas Neue"
+    id: bebasneue_large
+    size: 48
+
+display:
+  - platform: ssd1306_i2c
+    model: "SSD1306 128x64"
+    address: 0x3C
+    i2c_id: bus_a
+    id: oled_display
+    auto_clear_enabled: True
+    update_interval: 5s
+    pages:
+      - id: page1
+        lambda: |-
+          // (x, y) = (column, row); origin top-left
+          it.printf(it.get_width() / 2, 8, id(roboto_medium), TextAlign::TOP_CENTER, "Freezer");
+          it.strftime(0, 60, id(bebasneue_large), TextAlign::BASELINE_LEFT, "%H:%M", id(sntp_time).now());
+          if (id(ambient_temp).has_state()) {
+            it.printf(127, 23, id(arial_medium), TextAlign::TOP_RIGHT, "%.1f°", id(ambient_temp).state);
+          }
+          if (id(setpoint_temp).has_state()) {
+            it.printf(127, 60, id(arial_medium), TextAlign::BASELINE_RIGHT, "%.1f°", id(setpoint_temp).state);
+          }
+      - id: page2
+        lambda: |-
+          it.printf(it.get_width() / 2, 8, id(roboto_medium), TextAlign::TOP_CENTER, "Currently Running");
+          std::string status_text;
+          if (id(heater_state) == 1 && id(power_switch).state == 1) {
+            status_text = "HEAT";
+          } else if (id(heater_state) == 0 && id(power_switch).state == 1) {
+            status_text = "NONE";
+          } else {
+            status_text = "OFF";
+          }
+          it.printf(it.get_width() / 2, it.get_height() - 4, id(bebasneue_large), TextAlign::BASELINE_CENTER, "%s", status_text.c_str());
+      - id: page3
+        lambda: |-
+          it.printf(it.get_width() / 2, 8, id(roboto_medium), TextAlign::TOP_CENTER, "Target Temp");
+          if (id(setpoint_temp).has_state()) {
+            it.printf(it.get_width() / 2, it.get_height() - 4, id(bebasneue_large), TextAlign::BASELINE_CENTER, "%.1f°", id(setpoint_temp).state);
+          }
+      - id: page4
+        lambda: |-
+          it.printf(it.get_width() / 2, 8, id(roboto_medium), TextAlign::TOP_CENTER, "Ambient Temp");
+          if (id(ambient_temp).has_state()) {
+            it.printf(it.get_width() / 2, it.get_height() - 4, id(bebasneue_large), TextAlign::BASELINE_CENTER, "%.1f°", id(ambient_temp).state);
+          }
+      - id: page5
+        lambda: |-
+          it.printf(it.get_width() / 2, 8, id(roboto_medium), TextAlign::TOP_CENTER, "Freezer Temp");
+          if (id(freezer_temp).has_state()) {
+            it.printf(it.get_width() / 2, it.get_height() - 4, id(bebasneue_large), TextAlign::BASELINE_CENTER, "%.1f°", id(freezer_temp).state);
+          }
+      - id: page6
+        lambda: |-
+          it.printf(it.get_width() / 2, 8, id(roboto_medium), TextAlign::TOP_CENTER, "Compressor Temp");
+          if (id(compressor_temp).has_state()) {
+            it.printf(it.get_width() / 2, it.get_height() - 4, id(bebasneue_large), TextAlign::BASELINE_CENTER, "%.1f°", id(compressor_temp).state);
+          }
+
+# === Sensors ===
+sensor:
+  - platform: template
+    name: "Lower Threshold"
+    id: lower_threshold
+    unit_of_measurement: "°F"
+    icon: "mdi:temperature-fahrenheit"
+    accuracy_decimals: 0
+    lambda: "return id(setpoint_temp).state;"
+    update_interval: 5s
+    web_server:
+      sorting_group_id: state_settings
+  - platform: template
+    name: "Upper Threshold"
+    id: upper_threshold
+    unit_of_measurement: "°F"
+    icon: "mdi:temperature-fahrenheit"
+    accuracy_decimals: 0
+    lambda: "return id(setpoint_temp).state + 5;"
+    update_interval: 5s
+    web_server:
+      sorting_group_id: state_settings
+
+  - platform: dallas_temp
+    address: 0xd70313949761c028
+    one_wire_id: dallas_1
+    name: "Ambient Temperature"
+    id: ambient_temp
+    # Raw (pre-filter) readings feed the heater failsafe; the heartbeat filter
+    # would otherwise keep repeating the last value after the probe fails.
+    on_raw_value:
+      - lambda: |-
+          if (!std::isnan(x)) id(ambient_last_ok_ms) = millis();
+    icon: "mdi:thermometer"
+    device_class: "temperature"
+    state_class: "measurement"
+    accuracy_decimals: 0
+    update_interval: 15s
+    resolution: 9
+    filters:
+      - throttle: 1s
+      - heartbeat: 5s
+      - debounce: 0.1s
+      - lambda: return x * (9.0/5.0) + 32.0;
+      - filter_out: nan
+    unit_of_measurement: "°F"
+    web_server:
+      sorting_group_id: temperature_settings
+
+  - platform: dallas_temp
+    address: 0x940309949743e728
+    one_wire_id: dallas_1
+    name: "Freezer Temperature"
+    id: freezer_temp
+    icon: "mdi:thermometer"
+    device_class: "temperature"
+    state_class: "measurement"
+    accuracy_decimals: 0
+    update_interval: 15s
+    resolution: 9
+    filters:
+      - throttle: 1s
+      - heartbeat: 5s
+      - debounce: 0.1s
+      - lambda: return x * (9.0/5.0) + 32.0;
+      - filter_out: nan
+    unit_of_measurement: "°F"
+    web_server:
+      sorting_group_id: temperature_settings
+
+  - platform: dallas_temp
+    address: 0xed031294973fff28
+    one_wire_id: dallas_1
+    name: "Compressor Temperature"
+    id: compressor_temp
+    icon: "mdi:thermometer"
+    device_class: "temperature"
+    state_class: "measurement"
+    accuracy_decimals: 0
+    update_interval: 15s
+    resolution: 9
+    filters:
+      - throttle: 1s
+      - heartbeat: 5s
+      - debounce: 0.1s
+      - lambda: return x * (9.0/5.0) + 32.0;
+      - filter_out: nan
+    unit_of_measurement: "°F"
+    web_server:
+      sorting_group_id: temperature_settings
+
+# === Switches ===
+switch:
+  - platform: template
+    name: "OLED Display"
+    id: oled_display_sw
+    icon: "mdi:card-text-outline"
+    optimistic: True
+    restore_mode: ALWAYS_ON
+    turn_on_action:
+      - lambda: |-
+          id(oled_minutes_on) = 0;   // reset the timeout counter on wake
+          id(oled_display).turn_on();
+      - logger.log: "OLED Display Turned On"
+    turn_off_action:
+      - lambda: id(oled_display).turn_off();
+      - logger.log: "OLED Display Turned Off"
+  - platform: gpio
+    name: "Freezer Power"
+    id: freezer
+    icon: "mdi:electric-switch"
+    restore_mode: ALWAYS_ON
+    pin:
+      number: 21
+      inverted: false
+    on_turn_on:
+    - logger.log: "Freezer Power Turned On!"
+    on_turn_off:
+    - logger.log: "Freezer Power Turned Off!"
+    web_server:
+      sorting_group_id: relay_settings
+  - platform: gpio
+    name: "Heater"
+    id: heater
+    icon: "mdi:electric-switch"
+    restore_mode: ALWAYS_OFF
+    pin:
+      number: 19
+      # ⚠️ VERIFY: the other three relays use inverted:false. If the heater
+      # operates backwards (relay opens when ESPHome says "on"), change this
+      # to inverted:false so it matches the rest of the T-Relay board.
+      inverted: true
+    on_turn_on:
+    - logger.log: "Heater Turned On!"
+    on_turn_off:
+    - logger.log: "Heater Turned Off!"
+    web_server:
+      sorting_group_id: relay_settings
+  - platform: gpio
+    name: "Relay 3"
+    id: relay3
+    icon: "mdi:electric-switch"
+    pin:
+      number: 18
+      inverted: false
+    on_turn_on:
+    - logger.log: "Relay 3 Turned On!"
+    on_turn_off:
+    - logger.log: "Relay 3 Turned Off!"
+    internal: true
+  - platform: gpio
+    name: "Relay 4"
+    id: relay4
+    icon: "mdi:electric-switch"
+    pin:
+      number: 5
+      inverted: false
+    on_turn_on:
+    - logger.log: "Relay 4 Turned On!"
+    on_turn_off:
+    - logger.log: "Relay 4 Turned Off!"
+    internal: true
+  - platform: template
+    name: "  Power Switch"
+    id: power_switch
+    icon: "mdi:power"
+    optimistic: True
+    restore_mode: ALWAYS_ON
+    turn_on_action:
+      - logger.log: "Power Turned On!"
+      - light.turn_on: onboard_led
+      - switch.turn_on: oled_display_sw
+    turn_off_action:
+      - logger.log: "Power Turned Off!"
+      - light.turn_off: onboard_led
+      - switch.turn_off: oled_display_sw
+    web_server:
+      sorting_group_id: state_settings
+
+# === Intervals ===
+interval:
+  # --- OLED page cycler (only runs while the display switch is on) ---
+  - interval: 20s
+    then:
+      - if:
+          condition:
+            lambda: 'return id(oled_display_sw).state;'
+          then:
+            - display.page.show: page1
+            - component.update: oled_display
+            - delay: 4s
+            - display.page.show: page2
+            - component.update: oled_display
+            - delay: 4s
+            - display.page.show: page3
+            - component.update: oled_display
+            - delay: 2s
+            - display.page.show: page4
+            - component.update: oled_display
+            - delay: 2s
+            - display.page.show: page5
+            - component.update: oled_display
+            - delay: 2s
+            - display.page.show: page6
+            - component.update: oled_display
+            - delay: 2s
+
+  # --- OLED timeout (0 min = always on) ---
+  - interval: 60s
+    then:
+      - lambda: |-
+          if (id(oled_display_sw).state && id(oled_timeout_minutes) > 0) {
+            id(oled_minutes_on) += 1;
+            if (id(oled_minutes_on) >= id(oled_timeout_minutes)) {
+              ESP_LOGW("display", "OLED timeout reached; turning display off.");
+              id(oled_display_sw).turn_off();
+            }
+          }
+
+  # --- Heater control loop (freeze protection, 5 F hysteresis, failsafe) ---
+  - interval: 15s
+    then:
+      - lambda: |-
+          // The heater is forced OFF when the controller is switched off, when the
+          // ambient probe has not given a valid reading for AMBIENT_STALE_MS, or
+          // when ambient reaches MAX_AMBIENT_F (a hard cutoff above any setpoint).
+          const uint32_t AMBIENT_STALE_MS = 90000;   // about 6 missed 15 s readings
+          const float MAX_AMBIENT_F = 60.0f;
+          if (!id(power_switch).state) {
+            if (id(heater).state) ESP_LOGW("logic", "Power is off; heater off.");
+            id(power_state) = 0;
+            id(heater).turn_off();
+            id(heater_state) = 0;
+            return;
+          }
+          id(power_state) = 1;
+          uint32_t last = id(ambient_last_ok_ms);
+          bool stale = (last == 0) || (millis() - last > AMBIENT_STALE_MS);
+          float t = id(ambient_temp).state;
+          float sp = id(setpoint_temp).state;
+          if (stale || std::isnan(t) || std::isnan(sp)) {
+            if (id(heater).state) ESP_LOGE("logic", "Ambient probe has no valid reading; heater forced OFF.");
+            id(heater).turn_off();
+            id(heater_state) = 0;
+            return;
+          }
+          if (t >= MAX_AMBIENT_F) {
+            if (id(heater).state) ESP_LOGW("logic", "Ambient %.1f F at or above cutoff %.0f F; heater OFF.", t, MAX_AMBIENT_F);
+            id(heater).turn_off();
+            id(heater_state) = 0;
+          } else if (t <= sp) {
+            if (!id(heater).state) ESP_LOGI("logic", "Ambient %.1f F <= setpoint %.0f F; heater ON.", t, sp);
+            id(heater).turn_on();
+            id(heater_state) = 1;
+          } else if (t > sp + 5.0f) {
+            if (id(heater).state) ESP_LOGI("logic", "Ambient %.1f F > setpoint + 5 F; heater OFF.", t);
+            id(heater).turn_off();
+            id(heater_state) = 0;
+          }

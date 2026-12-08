@@ -1,51 +1,59 @@
 # Freezer Monitor
 
-Keeps a freezer in an unheated space working through cold weather. The freezer runs all the time; a heater warms the space around it so the freezer's own thermostat keeps working, with a failsafe that turns the heater off if anything looks wrong. ESP32 relay board running ESPHome, with an OLED status display.
+Keeps a freezer in an unheated space working through cold weather on a LilyGO T-Relay. The freezer runs all the time; a heater warms the space around it so the freezer's own thermostat keeps working, with a failsafe that turns the heater off if anything looks wrong.
 
-**Version 1.1.0** · [Changelog](CHANGELOG.md) · Requires ESPHome 2026.9 or newer
+**Version 1.2.0** · [Changelog](CHANGELOG.md) · Requires ESPHome 2026.9 or newer
 
 ## Features
 
 - Three DS18B20 probes: ambient (controls the heater), freezer, compressor
-- Heater on at or below the setpoint (35–45 °F, adjustable), off above setpoint + 5 °F
+- Heater on at or below the setpoint, off above setpoint + 5 °F
 - **Failsafe:** heater forced off when the controller is switched off, when the ambient probe has had no valid reading for 90 s, or at 60 °F ambient
-- **Ambient Sensor Fault** problem sensor for a Home Assistant alert
-- SSD1306 OLED with six rotating pages (clock, status, setpoint, three temperatures)
-- Web interface (ESPHome web server v3) and encrypted Home Assistant API and OTA
+- **Ambient Sensor Fault** and low-temperature (freeze) alarm for Home Assistant
+- SSD1306 OLED with rotating pages and a display timeout
+- Keeps heating if Wi-Fi drops (`reboot_timeout: 0s`)
 
 ## Hardware
 
-| Component | Details |
-|---|---|
-| Controller | ESP32 relay board (`esp32dev`), 4 relays |
-| Temperature | 3× DS18B20 on one 1-Wire bus (addresses in `freezer.yaml`) |
-| Display | SSD1306 128×64 OLED (I²C `0x3C`) |
+- DS18B20 sensors (Ambient, Freezer, Compressor)
+- Heater relay control with setpoint & 5 F hysteresis
+- SSD1306 128x64 OLED with cycling pages
+- Display timeout / power saving (0 min = always on)
+- Status LEDs and low-temp alarm
+- Web interface + Home Assistant API
 
 ## Wiring
 
-| Signal | GPIO | Notes |
-|---|---|---|
-| 1-Wire bus (DS18B20 ×3) | GPIO2 | |
-| I²C SDA | GPIO15 | OLED |
-| I²C SCL | GPIO14 | OLED |
-| Freezer power relay | GPIO21 | Always on |
-| Heater relay | GPIO19 | Inverted |
-| Relay 3 / Relay 4 | GPIO18 / GPIO5 | Spare (internal) |
-| Status LED | GPIO25 | Inverted |
+```
+-------------------------------------------------------------------
+  GPIO    |   Function / Peripheral
+----------|--------------------------------------------------------
+  GPIO 2  |   1-Wire DS18B20 Data
+  GPIO 5  |   Relay 4
+  GPIO 14 |   I2C SCL
+  GPIO 15 |   I2C SDA
+  GPIO 18 |   Relay 3
+  GPIO 19 |   Heater Relay
+  GPIO 21 |   Freezer Relay
+  GPIO 25 |   Onboard LED
+-------------------------------------------------------------------
+
+CHANGELOG: see CHANGELOG.md
+```
 
 ## Getting Started
 
-1. Copy `freezer.yaml` into your ESPHome config folder (`/config/esphome/` on Home Assistant). Fonts are downloaded from Google Fonts when it compiles, so nothing else is needed.
-2. Add the keys from [`secrets.example.yaml`](secrets.example.yaml) to your `secrets.yaml`.
+1. Copy `freezer-monitor.yaml` into your ESPHome config folder (`/config/esphome/` on Home Assistant), and the shared files from [esphome-common](https://github.com/jcamm3/esphome-common) into its `common/` folder (once per Home Assistant).
+2. Add the keys from [`secrets.example.yaml`](secrets.example.yaml) to that Home Assistant's `secrets.yaml`.
 3. Install from the ESPHome dashboard (USB the first time, then over the air).
-4. Open `http://<device-ip>` (digest login with `web_user` / `web_pass`) or adopt the device in Home Assistant. If Wi-Fi fails, the device starts a fallback hotspot named **freezer-monitor Fallback Hotspot**.
-5. Update the DS18B20 addresses in `freezer.yaml` to match your probes.
+4. Open `http://<device-ip>` (login `web_user` / `web_pass`) or adopt the device in Home Assistant. If Wi-Fi fails, the device starts a fallback hotspot named **Freezer Fallback Hotspot**.
+5. Update the DS18B20 addresses in `freezer-monitor.yaml` to match your probes.
 
-**Moving an existing device to OTA encryption.** Updates are encrypted with the API key. A device still running older firmware needs one install as shipped (`allow_plaintext_upload: true`). After it succeeds, delete `allow_plaintext_upload` from the `ota:` block and install again. Home Assistant asks for the new API key after the first install.
+**Moving an existing device to OTA encryption.** Updates are encrypted with the API key. A device still running older firmware needs one install as shipped (`allow_plaintext_upload: true`, plus its current OTA password). After it succeeds, delete `allow_plaintext_upload` and `password` from the `ota:` block and install again. Home Assistant asks for the new API key after the first install.
 
 ## Heater Control
 
-Every 15 s the controller compares the ambient temperature with **Heater Setpoint Temp**:
+Every 15 s the controller compares the ambient temperature with the setpoint:
 
 | Condition | Heater |
 |---|---|

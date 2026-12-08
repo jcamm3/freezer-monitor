@@ -2,38 +2,20 @@
 
 All notable changes to the Freezer Monitor. The version matches `project: version` in the YAML.
 
-## v1.1.0 — 2026-12-06
+## v1.2.0 — 2026-12-08
 
-### Removed
-- Leftover "Pumphouse" and test-circle display pages; the startup test card is off.
-- Unused globals and fonts.
-
-### Changed (shared layout for all jcamm3 ESPHome projects)
-- `freezer.yaml` moved from `.esphome/` to the repository root.
-- Fonts come from Google Fonts at compile time (Arimo replaces Arial), so no font files are needed.
-- Diagnostics are one identical **📊 System** block: Status, Restart, Uptime, Uptime (formatted), WiFi Signal, Internal Temperature, IP Address, Connected SSID, ESPHome Version.
-- File header, section names and web UI groups follow the shared layout; `secrets.example.yaml` lists the secrets.
-
-### Home Assistant entity changes
-- **Restart** is now a button. The old restart switch shows as unavailable and can be deleted.
-- **WiFi Signal** is new. **Status** replaces "ESP Status".
-
-## v1.0.0 — 2026-12-06
-First published version.
+Rebuilt from v1.0.1, the config running on its Home Assistant. The v1.1.0 published on 2026-12-06 was built from an older file and is superseded.
 
 ### Added
-- Heater failsafe: the heater is forced off when the controller is switched
-  off, when the ambient probe has had no valid reading for 90 s, or when
-  ambient reaches 60 °F. It also stays off after a reboot until the first
-  reading arrives.
-- `Ambient Sensor Fault` binary sensor (device class `problem`) for a Home
-  Assistant alert.
-- Web UI login (digest auth).
+- Heater failsafe: the heater is forced off when the ambient probe has had no valid reading for 90 s (or since boot) and at 60 °F ambient. The 1.0.1 guard only skipped the loop, which left the heater in whatever state it was in.
+- **Ambient Sensor Fault** problem sensor.
 
-### Changed
-- API key, fallback-AP password and web login come from `secrets.yaml`.
-- OTA uses encryption with the API key (ESPHome 2026.9+).
-- "Currently Running" reports Heat / None / Off from the heater relay.
+### Changed (shared layout for all jcamm3 ESPHome projects)
+- Web UI settings come from `common/web_ui.yaml` and the diagnostics from `common/system.yaml` ([esphome-common](https://github.com/jcamm3/esphome-common)); the device keeps only its own sorting groups.
+- API key, OTA, fallback-hotspot and web-login values come from `secrets.yaml` (see `secrets.example.yaml`); nothing secret is in the file.
+- OTA updates are encrypted with the API key (ESPHome 2026.9+); see README for the two-step switch.
+- Standard file header, section names, emoji web UI groups and fallback-hotspot name; the in-file change history moved to this file.
 
-### Fixed
-- Removed heater-logic code that assigned a sensor object to a float (did not compile).
+### Home Assistant entity changes
+- **Status** replaces "Device Status"; **Restart** is now a button (replaces the "Device Restart" switch).
+
