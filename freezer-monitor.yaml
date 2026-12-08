@@ -1,7 +1,7 @@
 #**************************************************************
 #  Project:           Freezer Monitor
 #  Device/Board:      LilyGO T-Relay (esp32dev)
-#  Version:           1.2.2
+#  Version:           1.2.3
 #  Author:            John Camm
 #  Last Updated:      2026-12-08
 #**************************************************************
@@ -47,7 +47,7 @@ esphome:
   comment: Pumphouse Freeze Protection (LilyGO T-Relay esp32dev)
   project:
     name: "jcamm3.freezer-monitor"
-    version: "1.2.2"
+    version: "1.2.3"
 
 # === Hardware Details ===
 esp32:
@@ -93,14 +93,8 @@ api:
 # NOTE: Same as above — move this password to secrets.yaml and rotate it.
 ota:
   - platform: esphome
-    # OTA encryption reuses this device's api key (ESPHome 2026.9+). Two-step migration:
-    #   1st flash: as is (the running firmware still takes a plaintext upload).
-    #   2nd flash: delete the allow_plaintext_upload line and the password line;
-    #   ESPHome prints a reminder once the device has accepted the key.
-    password: !secret freezer_monitor__ota_password
-    encryption:
-      allow_plaintext_upload: true
-  - platform: web_server
+    encryption:          # uses this device's API key (ESPHome 2026.9+)
+  - platform: web_server  # browser upload, behind the web login
 
 # === Wi-Fi Configuration ===
 wifi:

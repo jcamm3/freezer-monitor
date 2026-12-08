@@ -2,7 +2,7 @@
 
 Keeps a freezer in an unheated space working through cold weather on a LilyGO T-Relay. The freezer runs all the time; a heater warms the space around it so the freezer's own thermostat keeps working, with a failsafe that turns the heater off if anything looks wrong.
 
-**Version 1.2.2** · [Changelog](CHANGELOG.md) · Requires ESPHome 2026.9 or newer
+**Version 1.2.3** · [Changelog](CHANGELOG.md) · Requires ESPHome 2026.9 or newer
 
 ## Features
 
@@ -48,8 +48,6 @@ CHANGELOG: see CHANGELOG.md
 3. Install from the ESPHome dashboard (USB the first time, then over the air).
 4. Open `http://<device-ip>` (login `web_user` / `web_pass`) or adopt the device in Home Assistant. If Wi-Fi fails, the device starts a fallback hotspot named **Freezer Fallback Hotspot**.
 5. Update the DS18B20 addresses in `freezer-monitor.yaml` to match your probes.
-
-**Moving an existing device to OTA encryption.** Updates are encrypted with the device's API key. A device still running older firmware needs one install as shipped (`allow_plaintext_upload: true`, plus its current OTA password). After it succeeds, delete `allow_plaintext_upload` and `password` from the `ota:` block and install again. If `freezer_monitor__encryption_key` holds a new key (not the one the device runs now), Home Assistant asks for it after the first install.
 
 ## Heater Control
 
