@@ -44,10 +44,10 @@
 esphome:
   name: freezer-monitor
   friendly_name: Freezer Monitor
-  comment: Pumphouse Freeze Protection (LilyGO T-Relay esp32dev)
+  comment: "ui:cold Pumphouse Freeze Protection (LilyGO T-Relay esp32dev)"
   project:
     name: "jcamm3.freezer-monitor"
-    version: "1.2.3"
+    version: "1.2.4"
 
 # === Hardware Details ===
 esp32:
