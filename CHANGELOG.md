@@ -2,6 +2,11 @@
 
 All notable changes to the Freezer Monitor. The version matches `project: version` in the YAML.
 
+## v1.2.6 — 2026-12-11
+
+### Fixed
+- The device comment (web page subtitle and Home Assistant device info) reads `Freezer Monitor`; it was wrongly labeled as pumphouse freeze protection. Same fix in a Wi-Fi comment.
+
 ## v1.2.5 — 2026-12-11
 
 ### Changed

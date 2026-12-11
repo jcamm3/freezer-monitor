@@ -44,10 +44,10 @@
 esphome:
   name: freezer-monitor
   friendly_name: Freezer Monitor
-  comment: "ui:cold Pumphouse Freeze Protection (LilyGO T-Relay esp32dev)"
+  comment: "ui:cold Freezer Monitor (LilyGO T-Relay esp32dev)"
   project:
     name: "jcamm3.freezer-monitor"
-    version: "1.2.5"
+    version: "1.2.6"
 
 # === Hardware Details ===
 esp32:
@@ -103,7 +103,7 @@ wifi:
   ap:
     ssid: "Freezer Fallback Hotspot"
     password: !secret wifi_ap_password
-  # 0s = never reboot on Wi-Fi loss. For a remote pumphouse this keeps the
+  # 0s = never reboot on Wi-Fi loss. For a freezer in a remote shed this keeps the
   # heater control loop running even when the network is down.
   reboot_timeout: 0s
 
