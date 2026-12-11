@@ -44,10 +44,10 @@
 esphome:
   name: freezer-monitor
   friendly_name: Freezer Monitor
-  comment: "ui:cold Freezer Monitor (LilyGO T-Relay esp32dev)"
+  comment: "ui:cold Freezer monitor"
   project:
     name: "jcamm3.freezer-monitor"
-    version: "1.2.6"
+    version: "1.2.7"
 
 # === Hardware Details ===
 esp32:
