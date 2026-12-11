@@ -47,7 +47,7 @@ esphome:
   comment: "ui:cold Freezer monitor"
   project:
     name: "jcamm3.freezer-monitor"
-    version: "1.3.0"
+    version: "1.4.0"
 
 # === Hardware Details ===
 esp32:
@@ -62,9 +62,6 @@ globals:
   - id: heater_state
     type: int
     initial_value: '0'
-  - id: power_state
-    type: bool
-    initial_value: 'true'
   - id: oled_timeout_minutes
     type: int
     restore_value: yes
@@ -134,27 +131,6 @@ time:
 
 # === Text Sensors ===
 text_sensor:
-  - platform: template
-    name: "Currently Running"
-    id: currently_running
-    icon: "mdi:fire"
-    lambda: |-
-      if (!id(power_switch).state) return {"Off"};
-      else if (id(heater).state) return {"Heat"};
-      else return {"None"};
-    update_interval: 5s
-    web_server:
-      sorting_group_id: common_measurements
-  - platform: template
-    name: "System Status"
-    id: system_status
-    lambda: |-
-      if (!id(power_switch).state) return {"Off"};
-      else if (id(heater).state) return {"Heating"};
-      else return {"Idle"};
-    update_interval: 10s
-    web_server:
-      sorting_group_id: common_measurements
 
 # === Number Component ===
 number:
@@ -228,31 +204,6 @@ binary_sensor:
       return (last == 0) || (millis() - last > 90000);
     web_server:
       sorting_group_id: alerts
-  - platform: template
-    name: "Heater Status"
-    icon: "mdi:radiator"
-    id: heater_state_value
-    lambda: |-
-      return id(heater).state;
-    web_server:
-      sorting_group_id: common_measurements
-  - platform: template
-    name: "Freezer Power Status"
-    icon: "mdi:power-plug"
-    id: freezer_state_value
-    lambda: |-
-      return id(freezer).state;
-    web_server:
-      sorting_group_id: common_measurements
-  - platform: template
-    name: "Power State"
-    id: power_state_value
-    icon: "mdi:power"
-    internal: false
-    lambda: |-
-      return id(power_state);
-    web_server:
-      sorting_group_id: common_measurements
   - platform: template
     name: "Low Temp Alarm"
     id: low_temp_alarm
@@ -336,16 +287,6 @@ display:
 
 # === Sensors ===
 sensor:
-  - platform: template
-    name: "Lower Threshold"
-    id: lower_threshold
-    unit_of_measurement: "°F"
-    icon: "mdi:temperature-fahrenheit"
-    accuracy_decimals: 0
-    lambda: "return id(setpoint_temp).state;"
-    update_interval: 5s
-    web_server:
-      sorting_group_id: common_diagnostics
   - platform: template
     name: "Upper Threshold"
     id: upper_threshold
@@ -569,12 +510,10 @@ interval:
           const float MAX_AMBIENT_F = 60.0f;
           if (!id(power_switch).state) {
             if (id(heater).state) ESP_LOGW("logic", "Power is off; heater off.");
-            id(power_state) = 0;
             id(heater).turn_off();
             id(heater_state) = 0;
             return;
           }
-          id(power_state) = 1;
           uint32_t last = id(ambient_last_ok_ms);
           bool stale = (last == 0) || (millis() - last > AMBIENT_STALE_MS);
           float t = id(ambient_temp).state;

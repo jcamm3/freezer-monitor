@@ -2,6 +2,15 @@
 
 All notable changes to the Freezer Monitor. The version matches `project: version` in the YAML.
 
+## v1.4.0 — 2026-12-11
+
+### Changed
+- Removed Heater Status, Freezer Power Status and Power State (they mirrored the Heater, Freezer Power and Power Switch switches), Currently Running and System Status (same as the switches), and Lower Threshold (equal to Heater Setpoint Temp).
+- Needs esphome-common v2.1.0.
+
+### Upgrading
+- Removed entities stay in Home Assistant as unavailable; delete them from the device page.
+
 ## v1.3.0 — 2026-12-11
 
 ### Changed
