@@ -47,7 +47,7 @@ esphome:
   comment: "ui:cold Pumphouse Freeze Protection (LilyGO T-Relay esp32dev)"
   project:
     name: "jcamm3.freezer-monitor"
-    version: "1.2.4"
+    version: "1.2.5"
 
 # === Hardware Details ===
 esp32:
@@ -118,11 +118,11 @@ packages:
 
 web_server:
   sorting_groups:
-    - { id: relay_settings,       name: "⚡ Controls",          sorting_weight: -60 }
-    - { id: temperature_settings, name: "🌡️ Temperature",       sorting_weight: -55 }
-    - { id: alerts,               name: "🚨 Alerts",            sorting_weight: -25 }
-    - { id: settings_config,      name: "⚙️ Settings", sorting_weight: -20 }
-    - { id: state_settings,       name: "🧊 Status",     sorting_weight: -10 }
+    - { id: relay_settings,       name: "Controls",    sorting_weight: -60 }
+    - { id: temperature_settings, name: "Temperature", sorting_weight: -55 }
+    - { id: alerts,               name: "Alerts",      sorting_weight: -25 }
+    - { id: settings_config,      name: "Settings",    sorting_weight: -20 }
+    - { id: state_settings,       name: "Status",      sorting_weight: -10 }
 
 # === Time Configuration ===
 time:
