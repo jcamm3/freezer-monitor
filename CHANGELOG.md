@@ -2,6 +2,11 @@
 
 All notable changes to the Freezer Monitor. The version matches `project: version` in the YAML.
 
+## v1.2.8 — 2026-12-11
+
+### Changed
+- Web page groups follow the esphome-common layout (v1.5.0): device groups, then Settings, Device, System. Power Switch, OLED Display, OLED Timeout and Status LED are in the shared **Device** group (OLED Display and Status LED had no group, so they showed in a second Settings card). Settings moved to the standard place, just before Device and System.
+
 ## v1.2.7 — 2026-12-11
 
 ### Changed

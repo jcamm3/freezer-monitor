@@ -47,7 +47,7 @@ esphome:
   comment: "ui:cold Freezer monitor"
   project:
     name: "jcamm3.freezer-monitor"
-    version: "1.2.7"
+    version: "1.2.8"
 
 # === Hardware Details ===
 esp32:
@@ -121,7 +121,7 @@ web_server:
     - { id: relay_settings,       name: "Controls",    sorting_weight: -60 }
     - { id: temperature_settings, name: "Temperature", sorting_weight: -55 }
     - { id: alerts,               name: "Alerts",      sorting_weight: -25 }
-    - { id: settings_config,      name: "Settings",    sorting_weight: -20 }
+    - { id: settings_config,      name: "Settings",    sorting_weight: 40 }
     - { id: state_settings,       name: "Status",      sorting_weight: -10 }
 
 # === Time Configuration ===
@@ -188,7 +188,7 @@ number:
           id(oled_timeout_minutes) = (int)x;
           id(oled_minutes_on) = 0;   // restart the timeout window on change
     web_server:
-      sorting_group_id: settings_config
+      sorting_group_id: common_device
 
 # === One-Wire Bus ===
 one_wire:
@@ -208,6 +208,8 @@ i2c:
 light:
   - platform: status_led
     name: "Status LED"
+    web_server:
+      sorting_group_id: common_device
     icon: "mdi:led-off"
     id: onboard_led
     restore_mode: ALWAYS_ON
@@ -429,6 +431,8 @@ sensor:
 switch:
   - platform: template
     name: "OLED Display"
+    web_server:
+      sorting_group_id: common_device
     id: oled_display_sw
     icon: "mdi:card-text-outline"
     optimistic: True
@@ -511,7 +515,7 @@ switch:
       - light.turn_off: onboard_led
       - switch.turn_off: oled_display_sw
     web_server:
-      sorting_group_id: state_settings
+      sorting_group_id: common_device
 
 # === Intervals ===
 interval:
