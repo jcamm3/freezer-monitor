@@ -2,14 +2,14 @@
 
 Keeps a freezer in an unheated space working through cold weather on a LilyGO T-Relay. The freezer runs all the time; a heater warms the space around it so the freezer's own thermostat keeps working, with a failsafe that turns the heater off if anything looks wrong.
 
-**Version 1.4.1** · [Changelog](CHANGELOG.md) · Requires ESPHome 2026.9 or newer
+**Version 1.5.0** · [Changelog](CHANGELOG.md) · Requires ESPHome 2026.9 or newer
 
 ## Features
 
 - Three DS18B20 probes: ambient (controls the heater), freezer, compressor
 - Heater on at or below the setpoint, off above setpoint + 5 °F
 - **Failsafe:** heater forced off when the controller is switched off, when the ambient probe has had no valid reading for 90 s, or at 60 °F ambient
-- **Ambient Sensor Fault** and low-temperature (freeze) alarm for Home Assistant
+- **Sensor Fault** (any of the three probes stops reading) and low-temperature (freeze) alarm for Home Assistant
 - SSD1306 OLED with rotating pages and a display timeout
 - Keeps heating if Wi-Fi drops (`reboot_timeout: 0s`)
 
@@ -56,7 +56,7 @@ Every 15 s the controller compares the ambient temperature with the setpoint:
 | Condition | Heater |
 |---|---|
 | Power Switch off | Off |
-| No valid ambient reading for 90 s (or since boot) | Off, **Ambient Sensor Fault** on |
+| No valid ambient reading for 90 s (or since boot) | Off, **Sensor Fault** on |
 | Ambient ≥ 60 °F | Off |
 | Ambient ≤ setpoint | On |
 | Ambient > setpoint + 5 °F | Off |

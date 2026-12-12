@@ -1,7 +1,7 @@
 #**************************************************************
 #  Project:           Freezer Monitor
 #  Device/Board:      LilyGO T-Relay (esp32dev)
-#  Version:           1.4.1
+#  Version:           1.5.0
 #  Author:            John Camm
 #  Last Updated:      2026-12-12
 #**************************************************************
@@ -47,7 +47,7 @@ esphome:
   comment: "ui:cold Freezer monitor"
   project:
     name: "jcamm3.freezer-monitor"
-    version: "1.4.1"
+    version: "1.5.0"
 
 # === Hardware Details ===
 esp32:
@@ -71,6 +71,14 @@ globals:
     restore_value: no
     initial_value: '0'
   - id: ambient_last_ok_ms     # millis() of the last valid ambient reading (0 = none yet)
+    type: uint32_t
+    restore_value: no
+    initial_value: '0'
+  - id: freezer_last_ok_ms     # same, Freezer probe
+    type: uint32_t
+    restore_value: no
+    initial_value: '0'
+  - id: compressor_last_ok_ms  # same, Compressor probe
     type: uint32_t
     restore_value: no
     initial_value: '0'
@@ -194,14 +202,22 @@ light:
 
 # === Binary Sensors ===
 binary_sensor:
+  # A temperature probe has given no reading for 90 s (about 6 missed reads), as
+  # on the Cooler Monitor. The heater failsafe in the control loop watches the
+  # Ambient probe on its own; Freezer and Compressor are monitoring only.
   - platform: template
-    name: "Ambient Sensor Fault"
-    id: ambient_sensor_fault
+    name: "Sensor Fault"
+    id: sensor_fault
     device_class: problem
     icon: "mdi:thermometer-alert"
     lambda: |-
-      uint32_t last = id(ambient_last_ok_ms);
-      return (last == 0) || (millis() - last > 90000);
+      auto stale = [](uint32_t last) { return millis() > 90000 && (last == 0 || millis() - last > 90000); };
+      return stale(id(ambient_last_ok_ms)) || stale(id(freezer_last_ok_ms)) || stale(id(compressor_last_ok_ms));
+    on_press:
+      - logger.log:
+          level: WARN
+          format: "Sensor fault: last reading Ambient %us, Freezer %us, Compressor %us ago"
+          args: ['(unsigned) ((millis() - id(ambient_last_ok_ms)) / 1000)', '(unsigned) ((millis() - id(freezer_last_ok_ms)) / 1000)', '(unsigned) ((millis() - id(compressor_last_ok_ms)) / 1000)']
     web_server:
       sorting_group_id: alerts
   - platform: template
@@ -330,6 +346,9 @@ sensor:
     one_wire_id: dallas_1
     name: "Freezer Temperature"
     id: freezer_temp
+    on_raw_value:
+      - lambda: |-
+          if (!std::isnan(x)) id(freezer_last_ok_ms) = millis();
     icon: "mdi:thermometer"
     device_class: "temperature"
     state_class: "measurement"
@@ -352,6 +371,9 @@ sensor:
     one_wire_id: dallas_1
     name: "Compressor Temperature"
     id: compressor_temp
+    on_raw_value:
+      - lambda: |-
+          if (!std::isnan(x)) id(compressor_last_ok_ms) = millis();
     icon: "mdi:thermometer"
     device_class: "temperature"
     state_class: "measurement"

@@ -2,6 +2,14 @@
 
 All notable changes to the Freezer Monitor. The version matches `project: version` in the YAML.
 
+## v1.5.0 — 2026-12-12
+
+### Changed
+- **Sensor Fault** replaces Ambient Sensor Fault and covers all three probes, as on the Cooler Monitor: on when Ambient, Freezer or Compressor has given no reading for 90 s. The log says which. The heater failsafe still turns the heater off when the Ambient probe stops reading.
+
+### Upgrading
+- Ambient Sensor Fault stays in Home Assistant as unavailable; delete it, and point any automation that used it at Sensor Fault.
+
 ## v1.4.1 — 2026-12-12
 
 ### Changed
