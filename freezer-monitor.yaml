@@ -1,7 +1,7 @@
 #**************************************************************
 #  Project:           Freezer Monitor
 #  Device/Board:      LilyGO T-Relay (esp32dev)
-#  Version:           1.6.0
+#  Version:           1.7.0
 #  Author:            John Camm
 #  Last Updated:      2026-12-12
 #**************************************************************
@@ -47,7 +47,7 @@ esphome:
   comment: "ui:cold Freezer monitor"
   project:
     name: "jcamm3.freezer-monitor"
-    version: "1.6.0"
+    version: "1.7.0"
 
 # === Hardware Details ===
 esp32:
@@ -143,6 +143,20 @@ text_sensor:
 
 # === Number Component ===
 number:
+  # Freezer Warm trips above this (normal is about -26 to -4 °F).
+  - platform: template
+    name: "Freezer Warm Alert (°F)"
+    id: freezer_warm_threshold
+    unit_of_measurement: "°F"
+    icon: "mdi:thermometer-alert"
+    optimistic: true
+    min_value: -10
+    max_value: 30
+    step: 1
+    initial_value: 2
+    restore_value: true
+    web_server:
+      sorting_group_id: alerts
   - platform: template
     name: "Heater Setpoint Temp"
     id: setpoint_temp
@@ -230,6 +244,31 @@ binary_sensor:
     lambda: |-
       if (!id(ambient_temp).has_state()) return false;
       return id(ambient_temp).state <= 33.0;
+    web_server:
+      sorting_group_id: alerts
+  # The freezer has been above Freezer Warm Alert for 10 minutes: door left open,
+  # Freezer Power off, or the freezer has failed. Clears 2 °F below the setting.
+  # Stays clear while the Freezer probe has no fresh reading (Sensor Fault covers
+  # that) and while the Power Switch is off.
+  - platform: template
+    name: "Freezer Warm"
+    id: freezer_warm
+    device_class: problem
+    icon: "mdi:snowflake-thermometer"
+    lambda: |-
+      if (!id(power_switch).state) return false;   // paused
+      uint32_t last = id(freezer_last_ok_ms);
+      if (last == 0 || millis() - last > 90000) return false;   // no fresh reading
+      float t = id(freezer_temp).state, lim = id(freezer_warm_threshold).state;
+      if (std::isnan(t) || std::isnan(lim)) return false;
+      return id(freezer_warm).state ? t > lim - 2.0f : t > lim;
+    filters:
+      - delayed_on: 10min
+    on_press:
+      - logger.log:
+          level: WARN
+          format: "Freezer warm: %.1f °F (alert above %.0f °F)"
+          args: ['id(freezer_temp).state', 'id(freezer_warm_threshold).state']
     web_server:
       sorting_group_id: alerts
 

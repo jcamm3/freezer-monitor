@@ -2,6 +2,11 @@
 
 All notable changes to the Freezer Monitor. The version matches `project: version` in the YAML.
 
+## v1.7.0 — 2026-12-12
+
+### Added
+- **Freezer Warm** (problem) in Alerts: on when the freezer has been above **Freezer Warm Alert (°F)** (default 2 °F; it normally runs about -26 to -4 °F) for 10 minutes, for a door left open, Freezer Power off or a failing freezer. Clears 2 °F below the setting; stays clear while the Freezer probe has no fresh reading or the Power Switch is off.
+
 ## v1.6.0 — 2026-12-12
 
 ### Changed
