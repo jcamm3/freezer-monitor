@@ -1,7 +1,7 @@
 #**************************************************************
 #  Project:           Freezer Monitor
 #  Device/Board:      LilyGO T-Relay (esp32dev)
-#  Version:           1.7.0
+#  Version:           1.7.1
 #  Author:            John Camm
 #  Last Updated:      2026-12-12
 #**************************************************************
@@ -47,7 +47,7 @@ esphome:
   comment: "ui:cold Freezer monitor"
   project:
     name: "jcamm3.freezer-monitor"
-    version: "1.7.0"
+    version: "1.7.1"
 
 # === Hardware Details ===
 esp32:
@@ -156,7 +156,7 @@ number:
     initial_value: 2
     restore_value: true
     web_server:
-      sorting_group_id: alerts
+      sorting_group_id: common_settings
   - platform: template
     name: "Heater Setpoint Temp"
     id: setpoint_temp

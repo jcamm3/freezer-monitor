@@ -2,6 +2,11 @@
 
 All notable changes to the Freezer Monitor. The version matches `project: version` in the YAML.
 
+## v1.7.1 — 2026-12-12
+
+### Changed
+- Web page: Freezer Warm Alert (°F) moved from Alerts to **Settings**. The Alerts group now holds only the alerts themselves (on/off).
+
 ## v1.7.0 — 2026-12-12
 
 ### Added
