@@ -2,6 +2,14 @@
 
 All notable changes to the Freezer Monitor. The version matches `project: version` in the YAML.
 
+## v1.8.0 — 2026-12-12
+
+### Changed
+- Shorter entity names, so they fit on one line on the web page and in Home Assistant. Units move out of the names into the unit shown beside the value. Ambient Temperature → **Ambient Temp**; Freezer Temperature → **Freezer Temp**; Compressor Temperature → **Compressor Temp**; Freezer Warm Alert (°F) → **Freezer Warm Limit**; Heater Setpoint Temp → **Heater Setpoint**; OLED Timeout (min) → **OLED Timeout**.
+
+### Upgrading
+- Each renamed entity appears in Home Assistant as a new entity. Give it the old entity's ID (delete the old one first) to keep its history and every automation and dashboard that uses it.
+
 ## v1.7.1 — 2026-12-12
 
 ### Changed

@@ -1,7 +1,7 @@
 #**************************************************************
 #  Project:           Freezer Monitor
 #  Device/Board:      LilyGO T-Relay (esp32dev)
-#  Version:           1.7.1
+#  Version:           1.8.0
 #  Author:            John Camm
 #  Last Updated:      2026-12-12
 #**************************************************************
@@ -47,7 +47,7 @@ esphome:
   comment: "ui:cold Freezer monitor"
   project:
     name: "jcamm3.freezer-monitor"
-    version: "1.7.1"
+    version: "1.8.0"
 
 # === Hardware Details ===
 esp32:
@@ -145,7 +145,7 @@ text_sensor:
 number:
   # Freezer Warm trips above this (normal is about -26 to -4 °F).
   - platform: template
-    name: "Freezer Warm Alert (°F)"
+    name: "Freezer Warm Limit"
     id: freezer_warm_threshold
     unit_of_measurement: "°F"
     icon: "mdi:thermometer-alert"
@@ -158,7 +158,7 @@ number:
     web_server:
       sorting_group_id: common_settings
   - platform: template
-    name: "Heater Setpoint Temp"
+    name: "Heater Setpoint"
     id: setpoint_temp
     unit_of_measurement: "°F"
     icon: "mdi:temperature-fahrenheit"
@@ -171,7 +171,7 @@ number:
     web_server:
       sorting_group_id: common_settings
   - platform: template
-    name: "OLED Timeout (min)"
+    name: "OLED Timeout"
     id: oled_timeout_slider
     unit_of_measurement: "min"
     min_value: 0
@@ -357,7 +357,7 @@ sensor:
   - platform: dallas_temp
     address: 0xd70313949761c028
     one_wire_id: dallas_1
-    name: "Ambient Temperature"
+    name: "Ambient Temp"
     id: ambient_temp
     # Raw (pre-filter) readings feed the heater failsafe; the heartbeat filter
     # would otherwise keep repeating the last value after the probe fails.
@@ -384,7 +384,7 @@ sensor:
   - platform: dallas_temp
     address: 0x940309949743e728
     one_wire_id: dallas_1
-    name: "Freezer Temperature"
+    name: "Freezer Temp"
     id: freezer_temp
     on_raw_value:
       - lambda: |-
@@ -409,7 +409,7 @@ sensor:
   - platform: dallas_temp
     address: 0xed031294973fff28
     one_wire_id: dallas_1
-    name: "Compressor Temperature"
+    name: "Compressor Temp"
     id: compressor_temp
     on_raw_value:
       - lambda: |-
