@@ -1,9 +1,9 @@
 #**************************************************************
 #  Project:           Freezer Monitor
 #  Device/Board:      LilyGO T-Relay (esp32dev)
-#  Version:           1.2.3
+#  Version:           1.4.1
 #  Author:            John Camm
-#  Last Updated:      2026-12-08
+#  Last Updated:      2026-12-12
 #**************************************************************
 #  DESCRIPTION
 #    ESPHome-based monitoring system using DS18B20 sensors to
@@ -47,7 +47,7 @@ esphome:
   comment: "ui:cold Freezer monitor"
   project:
     name: "jcamm3.freezer-monitor"
-    version: "1.4.0"
+    version: "1.4.1"
 
 # === Hardware Details ===
 esp32:
@@ -457,7 +457,8 @@ switch:
       - light.turn_off: onboard_led
       - switch.turn_off: oled_display_sw
     web_server:
-      sorting_group_id: common_device
+      sorting_group_id: common_controls
+      sorting_weight: 1          # first row of Controls
 
 # === Intervals ===
 interval:

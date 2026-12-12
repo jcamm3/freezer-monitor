@@ -2,7 +2,7 @@
 
 Keeps a freezer in an unheated space working through cold weather on a LilyGO T-Relay. The freezer runs all the time; a heater warms the space around it so the freezer's own thermostat keeps working, with a failsafe that turns the heater off if anything looks wrong.
 
-**Version 1.4.0** · [Changelog](CHANGELOG.md) · Requires ESPHome 2026.9 or newer
+**Version 1.4.1** · [Changelog](CHANGELOG.md) · Requires ESPHome 2026.9 or newer
 
 ## Features
 

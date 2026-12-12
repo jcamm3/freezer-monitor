@@ -2,6 +2,11 @@
 
 All notable changes to the Freezer Monitor. The version matches `project: version` in the YAML.
 
+## v1.4.1 — 2026-12-12
+
+### Changed
+- Web page: **Power Switch** moved from the Device group to the top of the Controls group. It turns the heater control on and off, so it belongs with the controls.
+
 ## v1.4.0 — 2026-12-11
 
 ### Changed
