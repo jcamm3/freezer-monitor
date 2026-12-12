@@ -2,6 +2,14 @@
 
 All notable changes to the Freezer Monitor. The version matches `project: version` in the YAML.
 
+## v1.6.0 — 2026-12-12
+
+### Changed
+- **Power Switch** comes from esphome-common (`power.yaml`). Off: the heater stays off, and the Status LED and OLED go off. On: they come back as they were. It now remembers its setting across a reboot (it used to come back on every time), so a freezer left off stays off. Needs esphome-common v2.6.0 (`power.yaml`).
+
+### Upgrading
+- The Power Switch is a new entity in Home Assistant (the old name started with a space). Delete the old one, and point any automation that used it at the new Power Switch.
+
 ## v1.5.0 — 2026-12-12
 
 ### Changed

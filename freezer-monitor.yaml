@@ -1,7 +1,7 @@
 #**************************************************************
 #  Project:           Freezer Monitor
 #  Device/Board:      LilyGO T-Relay (esp32dev)
-#  Version:           1.5.0
+#  Version:           1.6.0
 #  Author:            John Camm
 #  Last Updated:      2026-12-12
 #**************************************************************
@@ -47,7 +47,7 @@ esphome:
   comment: "ui:cold Freezer monitor"
   project:
     name: "jcamm3.freezer-monitor"
-    version: "1.5.0"
+    version: "1.6.0"
 
 # === Hardware Details ===
 esp32:
@@ -120,6 +120,7 @@ captive_portal:
 packages:
   web_ui: !include common/web_ui.yaml
   system: !include common/system.yaml
+  power: !include common/power.yaml
 
 web_server:
   sorting_groups:
@@ -464,23 +465,6 @@ switch:
     on_turn_off:
     - logger.log: "Relay 4 Turned Off!"
     internal: true
-  - platform: template
-    name: "  Power Switch"
-    id: power_switch
-    icon: "mdi:power"
-    optimistic: True
-    restore_mode: ALWAYS_ON
-    turn_on_action:
-      - logger.log: "Power Turned On!"
-      - light.turn_on: onboard_led
-      - switch.turn_on: oled_display_sw
-    turn_off_action:
-      - logger.log: "Power Turned Off!"
-      - light.turn_off: onboard_led
-      - switch.turn_off: oled_display_sw
-    web_server:
-      sorting_group_id: common_controls
-      sorting_weight: 1          # first row of Controls
 
 # === Intervals ===
 interval:
@@ -560,3 +544,29 @@ interval:
             id(heater).turn_off();
             id(heater_state) = 0;
           }
+
+# === Scripts ===
+script:
+  # Power Switch (common/power.yaml). Off: the control loop holds the heater
+  # off (it checks id(power_switch)), and the Status LED and OLED go off. On:
+  # they come back as they were. power_saved bit 0 = Status LED was on,
+  # bit 1 = OLED Display was on.
+  - id: power_off
+    then:
+      - lambda: |-
+          if (!id(power_saved_pending)) {
+            uint32_t m = 0;
+            if (id(onboard_led).current_values.is_on()) m |= 1;
+            if (id(oled_display_sw).state) m |= 2;
+            id(power_saved) = m;
+            id(power_saved_pending) = true;
+          }
+      - light.turn_off: onboard_led
+      - switch.turn_off: oled_display_sw
+  - id: power_on
+    then:
+      - lambda: |-
+          if (!id(power_saved_pending)) return;
+          id(power_saved_pending) = false;
+          if (id(power_saved) & 1) id(onboard_led).turn_on().perform();
+          if (id(power_saved) & 2) id(oled_display_sw).turn_on();
