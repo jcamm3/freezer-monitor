@@ -4,6 +4,8 @@ Keeps a freezer in an unheated space working through cold weather on a LilyGO T-
 
 **Version 1.8.0** · [Changelog](CHANGELOG.md) · Requires ESPHome 2026.9 or newer
 
+![Web page](docs/web-ui.png)
+
 ## Features
 
 - Three DS18B20 probes: ambient (controls the heater), freezer, compressor
