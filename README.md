@@ -6,6 +6,8 @@ Keeps a freezer in an unheated space working through cold weather on a LilyGO T-
 
 ![Web page](docs/web-ui.png)
 
+**How to use it:** see the [how-to guide](docs/HOWTO.md) for the web page, settings, alerts and troubleshooting.
+
 ## Features
 
 - Three DS18B20 probes: ambient (controls the heater), freezer, compressor
