@@ -1,7 +1,7 @@
 #**************************************************************
 #  Project:           Freezer Monitor
 #  Device/Board:      LilyGO T-Relay (esp32dev)
-#  Version:           1.8.1
+#  Version:           1.8.2
 #  Author:            John Camm
 #  Last Updated:      2026-12-12
 #**************************************************************
@@ -47,7 +47,7 @@ esphome:
   comment: "ui:cold Freezer monitor"
   project:
     name: "jcamm3.freezer-monitor"
-    version: "1.8.1"
+    version: "1.8.2"
 
 # === Hardware Details ===
 esp32:
@@ -84,8 +84,8 @@ globals:
     initial_value: '0'
 
 # === Logging Configuration ===
-logger:
-  initial_level: WARN   # quiet by default; raise it with Log Level in Diagnostics
+# Logging comes from common/system.yaml: compiled at DEBUG, shown from INFO,
+# with a Log Level select in Diagnostics to change it while the device runs.
 
 # === Remote Control and Updates ===
 # NOTE: Consider moving this key into secrets.yaml and regenerating it,

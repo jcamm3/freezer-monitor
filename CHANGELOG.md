@@ -2,6 +2,11 @@
 
 All notable changes to the Freezer Monitor. The version matches `project: version` in the YAML.
 
+## v1.8.2 — 2026-12-14
+
+### Changed
+- Logging starts at INFO after a restart, like the other devices (it started at WARN). Log Level in Diagnostics still changes it while the device runs.
+
 ## v1.8.1 — 2026-12-14
 
 ### Changed
