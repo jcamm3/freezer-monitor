@@ -47,7 +47,7 @@ esphome:
   comment: "ui:cold Freezer monitor"
   project:
     name: "jcamm3.freezer-monitor"
-    version: "1.8.2"
+    version: "1.8.3"
 
 # === Hardware Details ===
 esp32:
@@ -108,9 +108,6 @@ wifi:
   ap:
     ssid: "Freezer Fallback Hotspot"
     password: !secret wifi_ap_password
-  # 0s = never reboot on Wi-Fi loss. For a freezer in a remote shed this keeps the
-  # heater control loop running even when the network is down.
-  reboot_timeout: 0s
 
 # === Captive Portal ===
 captive_portal:

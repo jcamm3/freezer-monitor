@@ -2,6 +2,11 @@
 
 All notable changes to the Freezer Monitor. The version matches `project: version` in the YAML.
 
+## v1.8.3 — 2026-12-15
+
+### Changed
+- `wifi: reboot_timeout: 0s` now comes from esphome-common v2.11.0 (`system.yaml`); the device's own line is removed. No change in behaviour.
+
 ## v1.8.2 — 2026-12-14
 
 ### Changed
